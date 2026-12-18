@@ -3,7 +3,10 @@
 #include <Geode/modify/EditorPauseLayer.hpp>
 #include <Geode/ui/GeodeUI.hpp>
 
+#include "VanillaActions.hpp"
+
 using namespace geode::prelude;
+using custom_keybinds::action;
 
 struct $modify(EditorPauseLayer) {
     static void onModify(auto& self) {
@@ -35,35 +38,12 @@ struct $modify(EditorPauseLayer) {
 };
 
 struct $modify(EditorUI) {
-    static void onModify(auto& self) {
-        (void)self.setHookPriority("EditorUI::keyDown", Priority::Replace);
-        (void)self.setHookPriority("EditorUI::keyUp", Priority::Late);
-    }
-
-    static inline int platformButton() {
-        return 1;
-    }
-
     bool init(LevelEditorLayer* lel) {
         if (!EditorUI::init(lel))
             return false;
 
         Loader::get()->queueInMainThread([this, lel] {
-            // handled in uilayer now
-            /*this->defineKeybind("jump-p1", [lel](bool down, bool repeat, double timestamp) {
-                if (!repeat && lel->m_playbackMode == PlaybackMode::Playing) {
-                    lel->queueButton(platformButton(), down, false, timestamp);
-                    return ListenerResult::Stop;
-                }
-                return ListenerResult::Propagate;
-            });
-            this->defineKeybind("jump-p2", [lel](bool down, bool repeat, double timestamp) {
-                if (!repeat && lel->m_playbackMode == PlaybackMode::Playing) {
-                    lel->queueButton(platformButton(), down, true, timestamp);
-                    return ListenerResult::Stop;
-                }
-                return ListenerResult::Propagate;
-            });*/
+            // jump keybinds are handled in UILayer.cpp
             this->defineKeybind("move-left-p1", [lel](bool down, bool repeat, double timestamp) {
                 if (!repeat && lel->m_playbackMode == PlaybackMode::Playing) {
                     lel->queueButton(static_cast<int>(PlayerButton::Left), down, false, timestamp);
@@ -93,68 +73,66 @@ struct $modify(EditorUI) {
                 return ListenerResult::Propagate;
             });
             this->defineKeybind("build-mode", [this](double timestamp) {
-                this->passThroughKeyDown(KEY_One, timestamp);
+                this->editorAction(GJActionID::CreateMode, timestamp);
             });
             this->defineKeybind("edit-mode", [this](double timestamp) {
-                this->passThroughKeyDown(KEY_Two, timestamp);
+                this->editorAction(GJActionID::EditMode, timestamp);
             });
             this->defineKeybind("delete-mode", [this](double timestamp) {
-                this->passThroughKeyDown(KEY_Three, timestamp);
+                this->editorAction(GJActionID::DeleteMode, timestamp);
             });
             this->defineKeybind("rotate-ccw", [this](bool repeat, double timestamp) {
-                this->passThroughKeyDown(KEY_Q, timestamp);
+                this->editorAction(GJActionID::RotateCCW, timestamp);
             });
             this->defineKeybind("rotate-cw", [this](bool repeat, double timestamp) {
-                this->passThroughKeyDown(KEY_E, timestamp);
+                this->editorAction(GJActionID::RotateCW, timestamp);
             });
             this->defineKeybind("flip-x", [this](bool repeat, double timestamp) {
-                this->passThroughKeyDown(KEY_Q, timestamp, KeyboardModifier::Alt);
+                this->editorAction(GJActionID::FlipX, timestamp);
             });
             this->defineKeybind("flip-y", [this](bool repeat, double timestamp) {
-                this->passThroughKeyDown(KEY_E, timestamp, KeyboardModifier::Alt);
+                this->editorAction(GJActionID::FlipY, timestamp);
             });
             this->defineKeybind("delete", [this](double timestamp) {
-                this->passThroughKeyDown(KEY_Delete, timestamp);
+                this->editorAction(GJActionID::DeleteSelected, timestamp);
             });
             this->defineKeybind("undo", [this](bool repeat, double timestamp) {
-                this->passThroughKeyDown(KEY_Z, timestamp, KeyboardModifier::Control);
+                this->editorAction(GJActionID::Undo, timestamp);
             });
             this->defineKeybind("redo", [this](bool repeat, double timestamp) {
-                this->passThroughKeyDown(KEY_Z, timestamp, KeyboardModifier::Control | KeyboardModifier::Shift);
+                this->editorAction(GJActionID::Redo, timestamp);
             });
             this->defineKeybind("deselect-all", [this](double timestamp) {
-                this->passThroughKeyDown(KEY_D, timestamp, KeyboardModifier::Alt);
+                this->editorAction(GJActionID::DeselectAll, timestamp);
             });
             this->defineKeybind("copy", [this](double timestamp) {
-                this->passThroughKeyDown(KEY_C, timestamp, KeyboardModifier::Control);
+                this->editorAction(GJActionID::Copy, timestamp);
             });
             this->defineKeybind("paste", [this](bool repeat, double timestamp) {
-                this->passThroughKeyDown(KEY_V, timestamp, KeyboardModifier::Control);
+                this->editorAction(GJActionID::Paste, timestamp);
             });
             this->defineKeybind("copy-paste", [this](bool repeat, double timestamp) {
-                this->passThroughKeyDown(KEY_D, timestamp, KeyboardModifier::Control);
+                this->editorAction(GJActionID::Duplicate, timestamp);
             });
             this->defineKeybind("toggle-rotate", [this](double timestamp) {
-                this->passThroughKeyDown(KEY_R, timestamp);
+                this->editorAction(GJActionID::Rotate, timestamp);
             });
             this->defineKeybind("toggle-transform", [this](double timestamp) {
-                this->passThroughKeyDown(KEY_T, timestamp, KeyboardModifier::Control);
+                this->editorAction(GJActionID::Transform, timestamp);
             });
             this->defineKeybind("toggle-free-move", [this](double timestamp) {
-                this->passThroughKeyDown(KEY_F, timestamp);
+                this->editorAction(GJActionID::FreeMove, timestamp);
             });
             this->defineKeybind("toggle-swipe", [this](double timestamp) {
-                this->passThroughKeyDown(KEY_T, timestamp);
+                this->editorAction(GJActionID::Swipe, timestamp);
             });
             this->defineKeybind("toggle-snap", [this](double timestamp) {
-                this->passThroughKeyDown(KEY_G, timestamp);
+                this->editorAction(GJActionID::Snap, timestamp);
             });
             this->defineKeybind("playtest", [this](double timestamp) {
-                this->passThroughKeyDown(KEY_Enter, timestamp);
+                this->editorAction(GJActionID::Playtest, timestamp);
             });
             this->defineKeybind("playback-music", [this](double timestamp) {
-                // RobTop broke this in 2.2, which makes it trigger the playtest keybind
-                // this->passThroughKeyDown(KEY_Enter, KeyboardModifier::Control);
                 EditorUI::onPlayback(nullptr);
             });
             this->defineKeybind("prev-build-tab", [this](bool repeat, double timestamp) {
@@ -174,10 +152,10 @@ struct $modify(EditorUI) {
                 this->selectBuildTab(t);
             });
             this->defineKeybind("next-layer", [this](bool repeat, double timestamp) {
-                this->passThroughKeyDown(KEY_Right, timestamp);
+                this->onGroupUp(nullptr);
             });
             this->defineKeybind("prev-layer", [this](bool repeat, double timestamp) {
-                this->passThroughKeyDown(KEY_Left, timestamp);
+                this->onGroupDown(nullptr);
             });
             this->defineKeybind("scroll-up", [this](bool repeat, double timestamp) {
                 this->moveGamelayer({ .0f, 10.f });
@@ -192,73 +170,71 @@ struct $modify(EditorUI) {
                 this->zoomOut(nullptr);
             });
             this->defineKeybind("move-obj-left", [this](bool repeat, double timestamp) {
-                this->passThroughKeyDown(KEY_A, timestamp);
+                this->editorAction(GJActionID::MoveLeft, timestamp);
             });
             this->defineKeybind("move-obj-right", [this](bool repeat, double timestamp) {
-                this->passThroughKeyDown(KEY_D, timestamp);
+                this->editorAction(GJActionID::MoveRight, timestamp);
             });
             this->defineKeybind("move-obj-up", [this](bool repeat, double timestamp) {
-                this->passThroughKeyDown(KEY_W, timestamp);
+                this->editorAction(GJActionID::MoveUp, timestamp);
             });
             this->defineKeybind("move-obj-down", [this](bool repeat, double timestamp) {
-                this->passThroughKeyDown(KEY_S, timestamp);
+                this->editorAction(GJActionID::MoveDown, timestamp);
             });
             this->defineKeybind("move-obj-left-small", [this](bool repeat, double timestamp) {
-                this->passThroughKeyDown(KEY_A, timestamp, KeyboardModifier::Shift);
+                this->editorAction(GJActionID::MoveLeftSmall, timestamp);
             });
             this->defineKeybind("move-obj-right-small", [this](bool repeat, double timestamp) {
-                this->passThroughKeyDown(KEY_D, timestamp, KeyboardModifier::Shift);
+                this->editorAction(GJActionID::MoveRightSmall, timestamp);
             });
             this->defineKeybind("move-obj-up-small", [this](bool repeat, double timestamp) {
-                this->passThroughKeyDown(KEY_W, timestamp, KeyboardModifier::Shift);
+                this->editorAction(GJActionID::MoveUpSmall, timestamp);
             });
             this->defineKeybind("move-obj-down-small", [this](bool repeat, double timestamp) {
-                this->passThroughKeyDown(KEY_S, timestamp, KeyboardModifier::Shift);
+                this->editorAction(GJActionID::MoveDownSmall, timestamp);
             });
             this->defineKeybind("lock-preview", [this](double timestamp) {
-                this->passThroughKeyDown(KEY_F1, timestamp);
+                this->editorAction(GJActionID::PreviewLock, timestamp);
             });
             this->defineKeybind("unlock-preview", [this](double timestamp) {
-                this->passThroughKeyDown(KEY_F2, timestamp);
+                this->editorAction(GJActionID::PreviewUnlock, timestamp);
             });
             this->defineKeybind("toggle-preview-mode", [this](double timestamp) {
-                this->passThroughKeyDown(KEY_F3, timestamp);
+                this->editorAction(GJActionID::PreviewMode, timestamp);
             });
             this->defineKeybind("toggle-particle-icons", [this](double timestamp) {
-                this->passThroughKeyDown(KEY_F4, timestamp);
+                this->editorAction(GJActionID::ParticleIcons, timestamp);
             });
             this->defineKeybind("toggle-editor-hitboxes", [this](double timestamp) {
-                this->passThroughKeyDown(KEY_F5, timestamp);
+                this->editorAction(GJActionID::ShowHitboxes, timestamp);
             });
             this->defineKeybind("toggle-hide-invisible", [this](double timestamp) {
-                this->passThroughKeyDown(KEY_F6, timestamp);
+                this->editorAction(GJActionID::HideInvisible, timestamp);
             });
             this->defineKeybind("toggle-link-controls", [this](double timestamp) {
-                this->passThroughKeyDown(KEY_F7, timestamp);
+                this->editorAction(GJActionID::LinkMode, timestamp);
             });
             this->defineKeybind("toggle-trace-in", [this](double timestamp) {
-                this->passThroughKeyDown(KEY_F8, timestamp);
+                this->editorAction(GJActionID::TraceIn, timestamp);
             });
             this->defineKeybind("toggle-trace-out", [this](double timestamp) {
-                this->passThroughKeyDown(KEY_F9, timestamp);
+                this->editorAction(GJActionID::TraceOut, timestamp);
             });
             for (size_t i = 0; i < 10; i += 1) {
-                auto key = static_cast<enumKeyCodes>(KEY_Zero + i);
-                this->defineKeybind(fmt::format("save-editor-position-{}", i), [this, key](double timestamp) {
-                    this->passThroughKeyDown(key, timestamp, KeyboardModifier::Control);
+                auto save = static_cast<GJActionID>(action(GJActionID::SavePos0) + i);
+                auto load = static_cast<GJActionID>(action(GJActionID::LoadPos0) + i);
+                this->defineKeybind(fmt::format("save-editor-position-{}", i), [this, save](double timestamp) {
+                    this->editorAction(save, timestamp);
                 });
-                this->defineKeybind(fmt::format("load-editor-position-{}", i), [this, key](double timestamp) {
-                    this->passThroughKeyDown(key, timestamp, KeyboardModifier::Alt);
+                this->defineKeybind(fmt::format("load-editor-position-{}", i), [this, load](double timestamp) {
+                    this->editorAction(load, timestamp);
                 });
             }
             this->defineKeybind("pan-editor", [this, lel](bool down, bool repeat, double timestamp) {
                 if (!repeat && lel->m_playbackMode != PlaybackMode::Playing) {
-                    s_allowPassThrough = true;
-                    if (down) {
-                        this->keyDown(KEY_Space, timestamp);
-                    } else {
-                        this->keyUp(KEY_Space, timestamp);
-                    }
+                    // the vanilla "Spacebar" action is a held modifier, so it
+                    // needs both the press and the release
+                    this->handleAction(action(GJActionID::Spacebar), down, timestamp);
                     return ListenerResult::Stop;
                 }
                 return ListenerResult::Propagate;
@@ -268,19 +244,11 @@ struct $modify(EditorUI) {
         return true;
     }
 
-    void transformObjectCall(EditCommand p0) {
-        return EditorUI::transformObjectCall(p0);
-    }
-
-    void moveObjectCall(EditCommand p0) {
-        return EditorUI::moveObjectCall(p0);
-    }
-
     // popups are frequently in use, and we don't want keybinds to interfere with them
     bool isTopLevel() {
         if (CCIMEDispatcher::sharedDispatcher()->hasDelegate()) return false;
 
-        if (auto handler = static_cast<CCKeyboardHandler*>(CCKeyboardDispatcher::get()->m_pDelegates->lastObject())) {
+        if (auto handler = static_cast<CCKeyboardHandler*>(CCKeyboardDispatcher::get()->m_pHandlers->lastObject())) {
             // fix the pointer for comparison
             return static_cast<CCKeyboardDelegate*>(this) == handler->m_pDelegate;
         }
@@ -328,39 +296,10 @@ struct $modify(EditorUI) {
         );
     }
 
-    static inline bool s_allowPassThrough = false;
-
-    void passThroughKeyDown(enumKeyCodes key, double timestamp, KeyboardModifier modifiers = KeyboardModifier::None) {
-        s_allowPassThrough = true;
-        auto d = CCKeyboardDispatcher::get();
-        auto alt = d->m_bAltPressed;
-        auto shift = d->m_bShiftPressed;
-        auto ctrl = d->m_bControlPressed;
-        auto cmd = d->m_bCommandPressed;
-        d->m_bAltPressed = modifiers & KeyboardModifier::Alt;
-        d->m_bShiftPressed = modifiers & KeyboardModifier::Shift;
-        d->m_bControlPressed = modifiers & KeyboardModifier::Control;
-        d->m_bCommandPressed = modifiers & KeyboardModifier::Super;
-        this->keyDown(key, timestamp);
-        d->m_bAltPressed = alt;
-        d->m_bShiftPressed = shift;
-        d->m_bControlPressed = ctrl;
-        d->m_bCommandPressed = cmd;
-    }
-
-    void keyDown(enumKeyCodes key, double timestamp) {
-        if (key == enumKeyCodes::KEY_Escape) {
-            EditorUI::keyDown(key, timestamp);
-        }
-        else if (s_allowPassThrough) {
-            s_allowPassThrough = false;
-            EditorUI::keyDown(key, timestamp);
-        }
-    }
-    void keyUp(enumKeyCodes key, double timestamp) {
-        if (s_allowPassThrough) {
-            s_allowPassThrough = false;
-            EditorUI::keyUp(key, timestamp);
-        }
+    // Run a vanilla 2.209 editor action (press + release, like the game's own
+    // keybind dispatcher does)
+    void editorAction(GJActionID id, double timestamp) {
+        this->handleAction(action(id), true, timestamp);
+        this->handleAction(action(id), false, timestamp);
     }
 };

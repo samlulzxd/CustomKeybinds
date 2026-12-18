@@ -8,7 +8,10 @@
 #include <Geode/ui/SimpleAxisLayout.hpp>
 #include <Geode/utils/cocos.hpp>
 
+#include "VanillaActions.hpp"
+
 using namespace geode::prelude;
+using custom_keybinds::action;
 
 static void addBindSprites(CCNodeRGBA* target, const char* action) {
     if (target == nullptr) return;
@@ -107,10 +110,6 @@ struct $modify(PauseLayer) {
 };
 
 struct $modify(UILayer) {
-    static void onModify(auto& self) {
-        (void)self.setHookPriority("UILayer::handleKeypress", Priority::Late);
-    }
-
     static inline int platformButton() {
         return 1;
     }
@@ -132,19 +131,9 @@ struct $modify(UILayer) {
         return playLayer != nullptr && playLayer == PlayLayer::get() && playLayer->getChildByType<UILayer>(0) == this;
     }
 
-    void pressKeyFallthrough(enumKeyCodes key, bool down, double timestamp) {
-        auto dispatcher = CCDirector::get()->getKeyboardDispatcher();
-
-        auto shift = dispatcher->getShiftKeyPressed();
-        auto ctrl = dispatcher->getControlKeyPressed();
-        auto alt = dispatcher->getAltKeyPressed();
-        auto cmd = dispatcher->getCommandKeyPressed();
-
-        pressKeyFallthrough(key, down, shift, ctrl, alt, cmd, timestamp);
-    }
-
-    void pressKeyFallthrough(enumKeyCodes key, bool down, bool shift, bool ctrl, bool alt, bool cmd, double timestamp) {
-        // amazing hack
+    // Run a vanilla 2.209 gameplay action (the same thing the game does when
+    // one of its own keybinds is pressed).
+    void doVanillaAction(GJActionID id, bool down, double timestamp) {
         if (this->isPaused())
             return;
 
@@ -156,26 +145,9 @@ struct $modify(UILayer) {
         auto quickKeys = GM->getGameVariable("0163");
         GM->setGameVariable("0163", true);
 
-        auto dispatcher = CCDirector::get()->getKeyboardDispatcher();
+        this->handleAction(action(id), down, timestamp);
 
-        auto oShift = dispatcher->getShiftKeyPressed();
-        auto oCtrl = dispatcher->getControlKeyPressed();
-        auto oAlt = dispatcher->getAltKeyPressed();
-        auto oCmd = dispatcher->getCommandKeyPressed();
-
-        dispatcher->updateModifierKeys(shift, ctrl, alt, cmd);
-
-        allowKeyDownThrough = true;
-        if (down) {
-            this->keyDown(key, timestamp);
-        } else {
-            this->keyUp(key, timestamp);
-        }
-        allowKeyDownThrough = false;
-
-        dispatcher->updateModifierKeys(oShift, oCtrl, oAlt, oCmd);
-
-        //disable quick keys to restore previous state
+        // restore previous quick keys state
         GM->setGameVariable("0163", quickKeys);
     }
 
@@ -230,14 +202,14 @@ struct $modify(UILayer) {
                 if (repeat || this->isPaused()) {
                     return ListenerResult::Propagate;
                 }
-                this->pressKeyFallthrough(KEY_Z, down, timestamp);
+                this->doVanillaAction(GJActionID::PlaceCheckpoint, down, timestamp);
                 return ListenerResult::Stop;
             });
             this->defineKeybind("delete-checkpoint", [this](bool down, bool repeat, double timestamp) {
                 if (repeat || this->isPaused()) {
                     return ListenerResult::Propagate;
                 }
-                this->pressKeyFallthrough(KEY_X, down, timestamp);
+                this->doVanillaAction(GJActionID::DeleteCheckpoint, down, timestamp);
                 return ListenerResult::Stop;
             });
             this->defineKeybind("pause-level", [this](bool down, bool repeat, double timestamp) {
@@ -251,48 +223,47 @@ struct $modify(UILayer) {
                 if (repeat || this->isPaused() || !this->isCurrentPlayLayer()) {
                     return ListenerResult::Propagate;
                 }
-                this->pressKeyFallthrough(KEY_R, down, false, false, false, false, timestamp);
+                this->doVanillaAction(GJActionID::Retry, down, timestamp);
                 return ListenerResult::Stop;
             });
             this->defineKeybind("full-restart-level", [this](bool down, bool repeat, double timestamp) {
                 if (repeat || this->isPaused() || !this->isCurrentPlayLayer()) {
                     return ListenerResult::Propagate;
                 }
-                this->pressKeyFallthrough(KEY_R, down, false, true, false, false, timestamp);
+                this->doVanillaAction(GJActionID::FullReset, down, timestamp);
                 return ListenerResult::Stop;
             });
             this->defineKeybind("move-left-p1", [this](bool down, bool repeat, double timestamp) {
                 if (repeat || this->isPaused()) {
                     return ListenerResult::Propagate;
                 }
-                this->pressKeyFallthrough(KEY_A, down, timestamp);
+                this->doVanillaAction(GJActionID::Player1Left, down, timestamp);
                 return ListenerResult::Stop;
             });
             this->defineKeybind("move-right-p1", [this](bool down, bool repeat, double timestamp) {
                 if (repeat || this->isPaused()) {
                     return ListenerResult::Propagate;
                 }
-                this->pressKeyFallthrough(KEY_D, down, timestamp);
+                this->doVanillaAction(GJActionID::Player1Right, down, timestamp);
                 return ListenerResult::Stop;
             });
             this->defineKeybind("move-left-p2", [this](bool down, bool repeat, double timestamp) {
                 if (repeat || this->isPaused()) {
                     return ListenerResult::Propagate;
                 }
-                this->pressKeyFallthrough(KEY_Left, down, timestamp);
+                this->doVanillaAction(GJActionID::Player2Left, down, timestamp);
                 return ListenerResult::Stop;
             });
             this->defineKeybind("move-right-p2", [this](bool down, bool repeat, double timestamp) {
                 if (repeat || this->isPaused()) {
                     return ListenerResult::Propagate;
                 }
-                this->pressKeyFallthrough(KEY_Right, down, timestamp);
+                this->doVanillaAction(GJActionID::Player2Right, down, timestamp);
                 return ListenerResult::Stop;
             });
             this->defineKeybind("toggle-hitboxes", [this](bool down, bool repeat, double timestamp) {
                 if (!repeat && down && this->isCurrentPlayLayer() && !this->isPaused()) {
-                    // This assumes you have quick keys on
-                    this->pressKeyFallthrough(KEY_P, down, timestamp);
+                    this->doVanillaAction(GJActionID::TogglePracticeHitboxes, down, timestamp);
                     return ListenerResult::Stop;
                 }
                 return ListenerResult::Propagate;
@@ -325,13 +296,5 @@ struct $modify(UILayer) {
                 return callback(down, repeat, timestamp);
             }
         );
-    }
-
-    static inline bool allowKeyDownThrough = false;
-    void handleKeypress(cocos2d::enumKeyCodes key, bool down, double timestamp) {
-        if (key == enumKeyCodes::KEY_Escape || allowKeyDownThrough) {
-            UILayer::handleKeypress(key, down, timestamp);
-            allowKeyDownThrough = false;
-        }
     }
 };

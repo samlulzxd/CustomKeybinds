@@ -1,3 +1,9 @@
+## v3.0.0
+- Port to Geode v6.1.0 / Geometry Dash 2.2091 (Android only)
+- Keybinds now trigger GD 2.209's own actions (`handleAction`) instead of faking vanilla key presses
+- The game's built-in default bindings for every action this mod covers are disabled, so only the keys set in this mod's settings trigger them (Escape is left alone)
+- Editor "Next/Previous Layer" now press the editor's layer arrow buttons directly
+
 ## v2.2.2
 - Revert touch trigger fix due to users prefering the old behavior
   - Do note that this is technically a deviation from vanilla behavior, which does not allow secondary keys to be registered while a key is already held for the same player (you can try this yourself with W and Space with the mod disabled).
